@@ -30,7 +30,11 @@ def main():
         if f"'{name}': 'FAILED" in log.getvalue(): bad.append(name+' deeds')
     put('editions',dict(week=W,data=ed)); put('state',dict(key='status',data=json.load(open('site/data/status.json'))))
     print(f"Week {W}: {len(ed['probates'])} probates, {len(ed.get('rule4') or [])} Rule 4, {len(ed['recordings'])} recordings ({len(ed['recordings'])-before} new)",by)
-    full=dict(app='SC records digest',made=datetime.datetime.now(datetime.timezone.utc).isoformat(),editions=[get(f'editions?select=week,data&week=eq.{w}')[0] for w in dict.fromkeys([W]+weeks)],watch=get('watch?select=name,kind,terms'),people=get('members?select=email,name,role'))
+    acts=[]
+    while True:
+        p=get(f'activity?select=at,email,action,detail&order=id&limit=1000&offset={len(acts)}'); acts+=p
+        if len(p)<1000: break
+    full=dict(app='SC records digest',made=datetime.datetime.now(datetime.timezone.utc).isoformat(),editions=[get(f'editions?select=week,data&week=eq.{w}')[0] for w in dict.fromkeys([W]+weeks)],watch=get('watch?select=name,kind,terms'),people=get('members?select=email,name,role'),activity=acts)
     requests.post(f'{U}/storage/v1/object/backups/sc-records-{W}.json',headers={**H,'x-upsert':'true','Content-Type':'application/json'},data=json.dumps(full,ensure_ascii=False).encode(),timeout=120).raise_for_status(); print('Backup saved')
     if bad: print('PROBLEMS:',', '.join(dict.fromkeys(bad))); sys.exit(1)
 if __name__=='__main__':

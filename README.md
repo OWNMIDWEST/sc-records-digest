@@ -13,6 +13,7 @@ The website and Friday update for the SC records digest. **No county records are
 ## Day to day
 
 - **Add or remove people:** the *Who can sign in* section, which only the owner sees.
+- **Activity:** the *Activity* page, owner only, lists sign-ins, searches, copies and changes.
 - **Backup:** *Download backup* saves everything as one JSON file. Each Friday run also saves a copy in Supabase, Storage, `backups`.
 - **Friday update:** about 5:07pm Eastern; GitHub can start it late. It covers Greenville probate, Spartanburg deeds and Pickens deeds. The run's log shows counts only, never names.
 - GitHub pauses scheduled runs in a public repository after 60 days with no changes to it. If that happens, press *Enable workflow* in Actions.
