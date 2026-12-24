@@ -1,0 +1,34 @@
+name: Friday digest
+on:
+  schedule:            # GitHub runs on UTC, so two times cover summer and winter; the check below keeps the right one
+    - cron: '7 21 * * 5'
+    - cron: '7 22 * * 5'
+  workflow_dispatch:
+    inputs:
+      week:
+        description: Friday to update (YYYY-MM-DD). Leave blank for the latest.
+        required: false
+permissions:
+  contents: read
+concurrency: friday
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - id: when
+        env:
+          CRON: ${{ github.event.schedule }}
+        run: |
+          off=$(TZ=America/New_York date +%z)
+          if [ -z "$CRON" ] || { [ "$off" = "-0400" ] && [ "$CRON" = "7 21 * * 5" ]; } || { [ "$off" = "-0500" ] && [ "$CRON" = "7 22 * * 5" ]; }; then echo go=1 >> "$GITHUB_OUTPUT"; fi
+      - if: steps.when.outputs.go
+        uses: actions/checkout@v4
+      - if: steps.when.outputs.go
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq tesseract-ocr poppler-utils && pip install -q requests==2.32.5
+      - if: steps.when.outputs.go
+        env:
+          SUPABASE_URL: https://dykidihgskrjzjzkesxq.supabase.co
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          WEEK: ${{ inputs.week }}
+        run: python3 tools/run.py

@@ -1,0 +1,6 @@
+data/
+site/
+sb/
+*.json
+__pycache__/
+.env
