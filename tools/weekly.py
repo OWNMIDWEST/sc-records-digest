@@ -17,6 +17,7 @@ closed=lambda b:iso((re.search(r'Closed Date:\s*(\d[\d/]*)',b) or ['',''])[1])
 def tc(s):
     s=re.sub(r"[A-Za-z']+",lambda m:m[0].capitalize(),s); s=re.sub(r'\bMc([a-z])',lambda m:'Mc'+m[1].upper(),s)
     s=re.sub(r'\b(Sc|Ga|Tn|Fl|Il|Ca|Co|Va|Nc|Ny|Tx|Oh|Md|Nj|Pa|Iii|Ii|Iv|Sw|Po|Llc)\b',lambda m:m[0].upper(),s).replace('P O Box','PO Box').replace('P.O. Box','PO Box')
+    s=re.sub(r'(\d)(St|Nd|Rd|Th)\b',lambda m:m[1]+m[2].lower(),s)
     return re.sub(r' ([A-Z]{2} \d{5})$',r', \1',s)
 def nm(s):
     a,_,b=[x.strip() for x in s.partition(',')]; m=re.match(r'(.*) (JR|SR|III|II|IV|ESQ)$',b)

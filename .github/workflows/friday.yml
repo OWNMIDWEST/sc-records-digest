@@ -9,7 +9,7 @@ on:
         description: Friday to update (YYYY-MM-DD). Leave blank for the latest.
         required: false
       only:
-        description: Counties to update, separated by commas (Greenville, Pickens, Spartanburg). Leave blank for all.
+        description: Counties to update, separated by commas (Greenville, Anderson, Pickens, Spartanburg). Leave blank for all.
         required: false
       run_id:
         description: Filled in by the website's run button. Leave blank.

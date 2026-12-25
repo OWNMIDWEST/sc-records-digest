@@ -3,7 +3,7 @@ Needs SUPABASE_URL and SUPABASE_SECRET_KEY. Logs are public, so only counts and 
 import os,re,sys,io,glob,json,uuid,contextlib,datetime,requests
 from zoneinfo import ZoneInfo
 os.chdir(os.environ.get('RUNNER_TEMP','/tmp')); sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
-import digest,weekly
+import digest,weekly,anderson
 U=os.environ['SUPABASE_URL'].rstrip('/'); K=os.environ['SUPABASE_SECRET_KEY']
 H={'apikey':K}
 if not K.startswith('sb_'): H['Authorization']='Bearer '+K
@@ -12,7 +12,7 @@ def get(p):
 def put(t,row):
     row['updated_at']=datetime.datetime.now(datetime.timezone.utc).isoformat()
     requests.post(U+'/rest/v1/'+t,headers={**H,'Prefer':'resolution=merge-duplicates'},json=row,timeout=120).raise_for_status()
-ALL=('Greenville','Pickens','Spartanburg')
+ALL=('Greenville','Anderson','Pickens','Spartanburg')
 now=lambda:datetime.datetime.now(datetime.timezone.utc).isoformat()
 load=lambda f:json.load(open(f'site/data/{f}.json'))
 def save(f,o): json.dump(o,open(f'site/data/{f}.json','w'),ensure_ascii=False)
@@ -36,6 +36,18 @@ def greenville(W,weeks):
         else:
             miss=int(m[1]); R.update(status='ok' if miss<=max(20,n*.02) else 'part',listed=n,new=len(load(W)['probates'])-had,note=f'{miss} of {n:,} open cases did not load and will be retried' if miss else f'All {n:,} open cases re-checked')
     blank(W,prev); return R
+def anderson_probate(W):
+    R=dict(county='Anderson',kind='probate',status='failed',new=0,note=''); ed=load(W); today=datetime.date.today()
+    t=[r['started_at'] for r in get('runs?select=started_at,results&order=started_at.desc&limit=60') if any(x['county']=='Anderson' and x['status'] in('ok','part') for x in r['results'])]
+    a=min(ed['start'],max((datetime.date.fromisoformat(t[0][:10])-datetime.timedelta(4)),today-datetime.timedelta(35)).isoformat()) if t else ed['start']
+    known={r['case'] for x in get(f'editions?select=data&order=week.desc&limit=8') for r in x['data']['probates'] if r['county']=='Anderson'}|{r['case'] for r in ed['probates'] if r['county']=='Anderson'}
+    res=[]; _,err=quiet(lambda:res.append(anderson.main(a,today.isoformat(),known)))
+    if err: R['note']='The estate site did not answer, refused the request or changed its pages ('+err+')'; return R
+    new,listed,bad=res[0]; R.update(status='failed' if not listed else 'part' if bad else 'ok',listed=listed,new=len(new),note='The site answered but listed no estates' if not listed else f'{bad} cases did not load' if bad else f'{listed} estates listed')
+    ed['probates']+=new; ed['through']=max([ed['through']]+[r['filed'] for r in new])
+    for c in ed['coverage']:
+        if c['county']=='Anderson': c['probate']=['Live','New estates, parties and dates; no map ID yet']; c['deeds']=['Not allowed','The county’s deed site bans automated tools']
+    save(W,ed); return R
 def since(c):
     """when a county's last good run was over a week ago, go back to it (35 days at most) and skip what is already saved"""
     t=[r['started_at'] for r in get('runs?select=started_at,results&order=started_at.desc&limit=60') if any(x['county']==c and x['kind']=='deeds' and x['status'] in('ok','part') for x in r['results'])]
@@ -87,7 +99,8 @@ def work(W,run):
     pick=run['targets'] or ALL
     if 'Greenville' in pick: run['results'].append(greenville(W,weeks)); store(); put('runs',run)
     else: blank(W,load(weeks[0]))
-    if set(pick)-{'Greenville'}: run['results']+=deeds(W,pick); store()
+    if 'Anderson' in pick: run['results'].append(anderson_probate(W)); store(); put('runs',run)
+    if set(pick)&{'Pickens','Spartanburg'}: run['results']+=deeds(W,pick); store()
     for r in run['results']: print(f"{r['county']} {r['kind']}: {r['status']}, listed {r.get('listed','unknown')}, new {r['new']}. {r['note']}")
     acts=[]
     while True:

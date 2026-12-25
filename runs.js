@@ -1,6 +1,6 @@
 // works out, for each county, how the latest Friday update went. Used by the Run status and Activity pages.
 window.Runs=(()=>{
-const kind=k=>k==='probate'?'Probate':'Deeds',AUTO=[['Greenville','probate'],['Pickens','deeds'],['Spartanburg','deeds']];
+const kind=k=>k==='probate'?'Probate':'Deeds',AUTO=[['Greenville','probate'],['Anderson','probate'],['Pickens','deeds'],['Spartanburg','deeds']];
 const et=d=>{const p=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(d).map(x=>[x.type,x.value]));return`${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}`},add=(s,n)=>new Date(Date.parse(s+'T12:00Z')+n*864e5).toISOString().slice(0,10);
 // the latest Friday 5:07pm Eastern that has already passed
 const lastDue=n=>{const[d,t]=et(n).split(' ');let b=(new Date(d+'T12:00Z').getUTCDay()+2)%7;if(!b&&t<'17:07')b=7;return add(d,-b)};
@@ -13,12 +13,11 @@ function calc(R){const n=new Date(),due=lastDue(n),first=R.length?et(new Date(R.
   if(!owed)return o('off','No runs yet','');return late?o('bad','Didn’t run',S.length?'It wasn’t part of the runs since Friday.':'No Friday run started.'):o('off','Due now','GitHub can start up to a few hours late.')};
  return{due,next:add(due,7),last:use[0],busy:R.some(r=>r.status==='running'&&!stuck(r)),list:AUTO.map(a=>one(...a))}}
 // every county office, with its own site. OFF lists the ones the run button can't do yet, and why
-const SITE={'Greenville probate':'https://www.greenvillecounty.org/disclaimer/PublicRecords.aspx?DirURL=Probate','Pickens deeds':'https://www.pickensscrod.us/AcclaimWeb','Spartanburg deeds':'https://search.spartanburgdeeds.com/index.php'},
-OFF=[['Greenville','deeds','https://greenville.sc.publicsearch.us/','Needs your sign-in','You accept the legal notice and sign in, in Chrome. Not set up yet.'],
-['Anderson','deeds','https://acpass.andersoncountysc.org/index.htm','Needs your sign-in','You sign in to ACPASS, in Chrome. Not set up yet.'],
-['Anderson','probate','https://acpass.andersoncountysc.org/index.htm','Needs your sign-in','Same ACPASS sign-in as the deeds. Not set up yet.'],
+const SITE={'Anderson probate':'https://govcloud2.hostedbyspartan.com/AndersonPRO/PublicProbate/pages/CaseSearchPage.aspx','Greenville probate':'https://www.greenvillecounty.org/disclaimer/PublicRecords.aspx?DirURL=Probate','Pickens deeds':'https://www.pickensscrod.us/AcclaimWeb','Spartanburg deeds':'https://search.spartanburgdeeds.com/index.php'},
+OFF=[['Greenville','deeds','https://viewer.greenvillecounty.org/countyweb/loginDisplay.action?countyname=Greenville','Needs your sign-in','You log in, in Chrome. Not set up yet.'],
 ['Lexington','deeds','https://countyfusion14.govos.com/countyweb/loginDisplay.action?countyname=LexingtonSC','Needs your sign-in','You sign in to the deed site, in Chrome. Not set up yet.'],
 ['Oconee','deeds','https://oconee.sc.publicsearch.us/','Needs your computer','Read in the browser on Friday evenings. Goes to the old page for now, so records here stop at December 24.'],
+['Anderson','deeds','https://sc.ingcountyapps.com/anderson_rod/','Not allowed','The county’s deed site bans automated tools. You can still look by hand.'],
 ['Lexington','probate','https://www.lex-co.com/ProbateSearch/estates','Name search only','The site can’t list new estates by date.'],
 ['Charleston','deeds','https://www.charlestoncounty.gov/departments/rod/ds-DMTypeAndDate.php','Blocked','The county’s site refused our automated search. You can still look by hand.'],
 ['Charleston','probate','https://www.southcarolinaprobate.net/charlestonprobatesearch/','Blocked','The state probate site refused our server. You can still look by hand.'],
