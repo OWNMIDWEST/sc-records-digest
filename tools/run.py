@@ -1,6 +1,6 @@
 """Friday run. Reads last week's working data from Supabase, runs the county scripts, saves the new week and a backup.
 Needs SUPABASE_URL and SUPABASE_SECRET_KEY. Logs are public, so only counts and error types are printed, never records."""
-import os,sys,io,json,contextlib,datetime,requests
+import os,re,sys,io,json,contextlib,datetime,requests
 from zoneinfo import ZoneInfo
 os.chdir(os.environ.get('RUNNER_TEMP','/tmp')); sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 import digest
@@ -28,6 +28,11 @@ def main():
     bad=[l.split(':')[0] for l in log.getvalue().splitlines() if l.startswith(('requests.','ValueError','KeyError','AssertionError','json.','ConnectionError'))]
     for name in ('Pickens','Spartanburg'):
         if f"'{name}': 'FAILED" in log.getvalue(): bad.append(name+' deeds')
+    # how many documents each county actually listed, so an empty answer isn't mistaken for a quiet week
+    L=log.getvalue(); seen={'Pickens':sum(int(m[1]) for m in re.finditer(r'^\d{4}-\d\d-\d\d (\d+) \d+$',L,re.M)),'Spartanburg':sum(int(m[1]) for m in re.finditer(r'^\d+ .*\D (\d+)$',L,re.M) if ' docs,' not in m[0])}
+    miss=re.search(r"'recheck_failed': (\d+)",L); print('Documents listed by county:',seen,'| Greenville cases that did not load:',miss[1] if miss else 'unknown')
+    bad+=[c+' listed nothing' for c,n in seen.items() if not n]
+    if not miss or int(miss[1])>100: bad.append('Greenville probate re-check')
     put('editions',dict(week=W,data=ed)); put('state',dict(key='status',data=json.load(open('site/data/status.json'))))
     print(f"Week {W}: {len(ed['probates'])} probates, {len(ed.get('rule4') or [])} Rule 4, {len(ed['recordings'])} recordings ({len(ed['recordings'])-before} new)",by)
     acts=[]
