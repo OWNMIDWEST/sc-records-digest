@@ -8,6 +8,12 @@ on:
       week:
         description: Friday to update (YYYY-MM-DD). Leave blank for the latest.
         required: false
+      only:
+        description: Counties to update, separated by commas (Greenville, Pickens, Spartanburg). Leave blank for all.
+        required: false
+      run_id:
+        description: Filled in by the website's run button. Leave blank.
+        required: false
 permissions:
   contents: read
 concurrency: friday
@@ -31,4 +37,6 @@ jobs:
           SUPABASE_URL: https://dykidihgskrjzjzkesxq.supabase.co
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
           WEEK: ${{ inputs.week }}
+          ONLY: ${{ inputs.only }}
+          RUN_ID: ${{ inputs.run_id }}
         run: python3 tools/run.py

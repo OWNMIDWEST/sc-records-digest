@@ -64,6 +64,7 @@ async function enter(){const{data:{session}}=await sb.auth.getSession();if(!sess
  try{mine=ok(await sb.from('members').select('email,name,role,must_change').eq('email',session.user.email.toLowerCase()).maybeSingle())}catch{return gate('The digest didn’t load. Refresh to try again.')}
  if(!mine){await sb.auth.signOut();return gate('This login no longer has access. Ask Joe to add you.','login')}
  admin=mine.role==='admin';$('nu').value=mine.email;if(mine.must_change){$('skip').hidden=true;return gate('You signed in with a temporary password. Pick your own to continue.','newpw')}
+ if(admin&&location.hash==='#go-run'){location.replace('activity.html#run');return}
  document.querySelectorAll('.adm').forEach(x=>x.hidden=!admin);$('cp').disabled=!admin;$('cp').title=admin?'':'Turned off for your login';$('me').textContent='Signed in as '+(mine.name||mine.email);$('gate').hidden=true;$('app').hidden=false;
  if(!W.length)log('Opened site');if(!W.length)try{W=ok(await sb.from('editions').select('week').order('week',{ascending:false})).map(x=>x.week);if(!W.length){$('head').textContent='No weeks yet';return}$('ed').innerHTML=W.map(w=>`<option value="${E(w)}">${dt(w,1)}</option>`).join('');await Promise.all([show(),watch()])}catch{$('head').textContent='The digest didn’t load. Refresh to try again.'}
  if(admin)people()}
