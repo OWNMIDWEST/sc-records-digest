@@ -12,4 +12,17 @@ function calc(R){const n=new Date(),due=lastDue(n),first=R.length?et(new Date(R.
   if(x)return o(...OUT[x.status],x.note);if(run&&run.status==='running'&&!stuck(run))return o('off',run.url?'Running now':'Starting','');if(run)return o('bad','Didn’t run','The update stopped before reaching this county.');
   if(!owed)return o('off','No runs yet','');return late?o('bad','Didn’t run',S.length?'It wasn’t part of the runs since Friday.':'No Friday run started.'):o('off','Due now','GitHub can start up to a few hours late.')};
  return{due,next:add(due,7),last:use[0],busy:R.some(r=>r.status==='running'&&!stuck(r)),list:AUTO.map(a=>one(...a))}}
-return{calc,stuck,OUT,AUTO,kind}})();
+// every county office, with its own site. OFF lists the ones the run button can't do yet, and why
+const SITE={'Greenville probate':'https://www.greenvillecounty.org/disclaimer/PublicRecords.aspx?DirURL=Probate','Pickens deeds':'https://www.pickensscrod.us/AcclaimWeb','Spartanburg deeds':'https://search.spartanburgdeeds.com/index.php'},
+OFF=[['Greenville','deeds','https://greenville.sc.publicsearch.us/','Needs your sign-in','You accept the legal notice and sign in, in Chrome. Not set up yet.'],
+['Anderson','deeds','https://acpass.andersoncountysc.org/index.htm','Needs your sign-in','You sign in to ACPASS, in Chrome. Not set up yet.'],
+['Anderson','probate','https://acpass.andersoncountysc.org/index.htm','Needs your sign-in','Same ACPASS sign-in as the deeds. Not set up yet.'],
+['Lexington','deeds','https://countyfusion14.govos.com/countyweb/loginDisplay.action?countyname=LexingtonSC','Needs your sign-in','You sign in to the deed site, in Chrome. Not set up yet.'],
+['Oconee','deeds','https://oconee.sc.publicsearch.us/','Needs your computer','Read in the browser on Friday evenings. Goes to the old page for now, so records here stop at December 24.'],
+['Lexington','probate','https://www.lex-co.com/ProbateSearch/estates','Name search only','The site can’t list new estates by date.'],
+['Charleston','deeds','https://www.charlestoncounty.gov/departments/rod/ds-DMTypeAndDate.php','Blocked','The county’s site refused our automated search. You can still look by hand.'],
+['Charleston','probate','https://www.southcarolinaprobate.net/charlestonprobatesearch/','Blocked','The state probate site refused our server. You can still look by hand.'],
+['Oconee','probate','','Blocked','The state probate site refused our server.'],
+['Pickens','probate','','Not online','No public estate search found.'],
+['Spartanburg','probate','','Not online','No public estate search found.']];
+return{calc,stuck,OUT,AUTO,kind,SITE,OFF}})();
