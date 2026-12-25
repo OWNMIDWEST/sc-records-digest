@@ -16,11 +16,11 @@ function draw(){const who=$('who').value,a=$('act').value,q=$('q').value.toLower
 ['who','act','q'].forEach(i=>$(i).addEventListener('input',()=>{cap=200;draw()}));$('days').addEventListener('change',load);$('more').addEventListener('click',()=>{cap+=200;draw()});
 // run button
 const site=(u,n)=>u?`<a class="o" href="${E(u)}" target="_blank" rel="noopener" aria-label="Open ${n} site">Open site</a>`:'<span class="o s">No site</span>';
-$('ro').innerHTML=Runs.OFF.map(([c,k,u,t,w])=>`<li><span><b>${c}</b> ${k}</span><span class="t off">${t}</span><small>${w}</small>${site(u,c+' '+k)}</li>`).join('');
+const off=R=>$('ro').innerHTML=Runs.home(R).map(({c,k,u,w,run,x})=>`<li><span><b>${c}</b> ${k}</span><span class="t ${x?Runs.OUT[x.status][0]:'off'}">${x?Runs.OUT[x.status][1]:'Not run yet'}</span><small>${x?`Last loaded ${when(run.started_at)}, ${Number(x.listed).toLocaleString()} documents listed. `:''}${w}</small>${site(u,c+' '+k)}</li>`).join('')+Runs.OFF.map(([c,k,u,t,w])=>`<li><span><b>${c}</b> ${k}</span><span class="t off">${t}</span><small>${w}</small>${site(u,c+' '+k)}</li>`).join('');
 let ready=false,busy=false,ticks=null,timer;const go=()=>{$('go').disabled=!ready||busy||!document.querySelector('#rl input:checked')};
 async function runs(first){clearTimeout(timer);try{const R=ok(await sb.from('runs').select('week,started_at,finished_at,status,results,url,targets').order('started_at',{ascending:false}).limit(60)),T=Runs.calc(R),bad=T.list.filter(a=>a.cls==='bad'||a.cls==='part');
   if(busy&&!T.busy){$('rs').textContent=bad.length?'The update finished, but not every county worked.':'The update finished.';ticks=null;load()}
-  busy=T.busy;if(!ticks)ticks=new Set(bad.map(a=>a.c));
+  off(R);busy=T.busy;if(!ticks)ticks=new Set(bad.map(a=>a.c));
   $('rm').textContent=busy?'An update is running. This refreshes by itself, and you can close the page. Greenville takes about 40 minutes.':bad.length?`${bad.map(a=>a.c).join(', ').replace(/, ([^,]*)$/,' and $1')} ${bad.length===1?'needs':'need'} catching up. ${bad.length===1?'It’s':'They’re'} already ticked.`:'These are all caught up. Tick one to check it again.';
   $('rl').innerHTML=T.list.map(a=>`<li><label><input type="checkbox" value="${a.c}"${ticks.has(a.c)?' checked':''}${busy?' disabled':''}><span><b>${a.c}</b> ${a.k}</span></label><span class="t ${a.cls}">${a.text}</span><small>${a.note?E(a.note.replace(/\.?$/,'.')):''}${a.good?` Last success ${when(a.good.started_at)}.`:''}</small>${site(Runs.SITE[a.c+' '+a.k],a.c+' '+a.k)}</li>`).join('');$('run').hidden=false;
   if(first){const{data}=await sb.functions.invoke('run-now',{body:{check:true}});ready=!!data?.ready;if(!ready)$('rs').textContent='The button isn’t switched on yet. It needs a GitHub key added in Supabase.'}
