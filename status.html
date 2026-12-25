@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Run status, SC records digest</title>
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'self';style-src 'self' 'unsafe-inline' https://fonts.googleapis.com;font-src https://fonts.gstatic.com;connect-src https://dykidihgskrjzjzkesxq.supabase.co;img-src data:;form-action 'none';base-uri 'none'">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffe3dc,#1c1512);--ink:light-dark(#1a1817,#f7e9e4);--soft:light-dark(#5a4a45,#cbb5ad);--teal:light-dark(#0d7680,#4fb9c2);--claret:light-dark(#990f3d,#ff86a8);--line:light-dark(#d9b3a8,#4b3a34);--field:light-dark(#fff4f0,#2a201c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Libre Franklin",Arial,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,48px) max(5vw,16px)}.in{max-width:1240px;margin:auto}
+h1,h2{font-weight:800;line-height:1.08;margin:0;text-wrap:balance}h1{font-size:clamp(32px,5vw,50px);max-width:20ch}h2{font-size:26px;margin-bottom:14px}
+p{margin:8px 0;max-width:68ch}small,.s{font-size:14px;color:var(--soft)}a{color:var(--teal)}
+button,select,input{font:inherit;min-height:44px;border:1px solid var(--ink);background:var(--field);color:var(--ink);padding:0 12px;border-radius:0}
+button{cursor:pointer;font-weight:600}:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media(max-width:700px){.stack thead{display:none}.stack tr{display:grid;padding-block:12px;border-top:1px solid var(--line)}.stack td{border:0!important;padding:3px 0!important;text-align:left!important}}
+</style></head><body>
+<style>[hidden]{display:none!important}table{width:100%;border-collapse:collapse;font-size:15px;margin-bottom:40px}th{text-align:left;font-size:14px;border-bottom:2px solid var(--ink);padding:6px 12px 6px 0}td{border-top:1px solid var(--line);padding:11px 12px 11px 0;vertical-align:top;overflow-wrap:anywhere}h2{margin-top:36px}.t{display:inline-block;font-weight:800;font-size:14px;padding:3px 10px;border:2px solid var(--ink);white-space:nowrap}.t.ok{background:var(--teal);border-color:var(--teal);color:var(--bg)}.t.bad{background:light-dark(#c8102e,#ff5a6e);border-color:light-dark(#c8102e,#ff5a6e);color:light-dark(#fff,#1c1512)}.t.part{border-color:light-dark(#c8102e,#ff5a6e);color:light-dark(#c8102e,#ff5a6e)}.t.off{border-style:dashed;border-color:var(--soft);color:var(--soft)}@media(max-width:700px){td[data-l]::before{content:attr(data-l) ": ";color:var(--soft);font-size:14px}}</style>
+<main class="band"><div class="in"><p><a href="./">Back to the digest</a></p><h1 id="head">Run status</h1><p id="msg" role="status">Loading</p>
+<div id="body" hidden><h2>Friday update</h2><table class="stack"><thead><tr><th style="width:24%">County<th style="width:17%">Result<th style="width:12%">New records<th style="width:20%">Last success<th>Details</thead><tbody id="auto"></tbody></table>
+<h2>Not part of the Friday update</h2><table class="stack"><thead><tr><th style="width:24%">County<th style="width:17%">Result<th>Why</thead><tbody id="off"></tbody></table>
+<h2>Past runs</h2><table class="stack"><thead><tr><th style="width:24%">Started<th style="width:17%">Result<th style="width:22%">Week ending<th>Counties</thead><tbody id="past"></tbody></table></div></div></main>
+<script src="supabase.js"></script><script src="status.js"></script></body></html>

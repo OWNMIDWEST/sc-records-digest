@@ -1,9 +1,9 @@
 """Friday run. Reads last week's working data from Supabase, runs the county scripts, saves the new week and a backup.
 Needs SUPABASE_URL and SUPABASE_SECRET_KEY. Logs are public, so only counts and error types are printed, never records."""
-import os,re,sys,io,json,contextlib,datetime,requests
+import os,re,sys,io,glob,json,uuid,contextlib,datetime,requests
 from zoneinfo import ZoneInfo
 os.chdir(os.environ.get('RUNNER_TEMP','/tmp')); sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
-import digest
+import digest,weekly
 U=os.environ['SUPABASE_URL'].rstrip('/'); K=os.environ['SUPABASE_SECRET_KEY']
 H={'apikey':K}
 if not K.startswith('sb_'): H['Authorization']='Bearer '+K
@@ -12,36 +12,72 @@ def get(p):
 def put(t,row):
     row['updated_at']=datetime.datetime.now(datetime.timezone.utc).isoformat()
     requests.post(U+'/rest/v1/'+t,headers={**H,'Prefer':'resolution=merge-duplicates'},json=row,timeout=120).raise_for_status()
+now=lambda:datetime.datetime.now(datetime.timezone.utc).isoformat()
+load=lambda f:json.load(open(f'site/data/{f}.json'))
+def save(f,o): json.dump(o,open(f'site/data/{f}.json','w'),ensure_ascii=False)
+def quiet(fn,*a):
+    """run a county script with its output held back (public logs must not show records)"""
+    log=io.StringIO(); err=''
+    with contextlib.redirect_stdout(log),contextlib.redirect_stderr(log):
+        try: fn(*a)
+        except Exception as e: err=type(e).__name__
+    return log.getvalue(),err
+def greenville(W,weeks):
+    R=dict(county='Greenville',kind='probate',status='failed',new=0,note=''); prev=load(weeks[0]); last=prev['lastCase']['Greenville']; had=len(load(W)['probates']) if weeks[0]==W else 0
+    if not weekly.get(last): R['note']='The probate site did not answer or refused the request'
+    else:
+        n=len(load('status')); L,err=quiet(weekly.main,W,'site'); m=re.search(r"'recheck_failed': (\d+)",L)
+        if err or not m: R['note']='The probate step stopped early ('+(err or 'no result')+')'
+        else:
+            miss=int(m[1]); R.update(status='ok' if miss<=max(20,n*.02) else 'part',listed=n,new=len(load(W)['probates'])-had,note=f'{miss} of {n:,} open cases did not load and will be retried' if miss else f'All {n:,} open cases re-checked')
+    if W not in load('editions'):   # keep going so the deed offices still get their week
+        t=datetime.date.today().isoformat(); a=(datetime.date.fromisoformat(prev['through'])+datetime.timedelta(1)).isoformat()
+        save(W,dict(prev,week=W,start=a,through=a,pulled=t,probates=[],recordings=[],rule4=[],rule4base=False)); save('editions',[W]+load('editions'))
+    return R
+def deeds(W):
+    had={}
+    for r in load(W)['recordings']: had[r['county']]=had.get(r['county'],0)+1
+    L,err=quiet(digest.main,W,'site',None,False)
+    seen={'Pickens':sum(int(m[1]) for m in re.finditer(r'^\d{4}-\d\d-\d\d (\d+) \d+$',L,re.M)),'Spartanburg':sum(int(m[1]) for m in re.finditer(r'^\d+ .*\D (\d+)$',L,re.M) if ' docs,' not in m[0])}
+    out=[]
+    for c in ('Pickens','Spartanburg'):
+        n=sum(r['county']==c for r in load(W)['recordings'])-had.get(c,0); R=dict(county=c,kind='deeds',status='ok',listed=seen[c],new=n,note='')
+        f=re.search(rf"'{c}': [\"']FAILED (\w+)",L)
+        if err or f: R.update(status='failed',note='The site did not answer, refused the request or changed its pages ('+(f[1] if f else err)+')')
+        elif not seen[c]: R.update(status='failed',note='The site answered but listed no documents')
+        elif c=='Spartanburg':
+            x=[v for p in glob.glob('sb/*.json') for v in json.load(open(p)).values()]; b=sum(v.get('read')=='failed' for v in x)
+            if b: R.update(status='part' if b>10 else 'ok',note=f'{b} scanned documents could not be opened, so price or map ID may be missing')
+        out.append(R)
+    return out
 def main():
     d=datetime.datetime.now(ZoneInfo('America/New_York')).date(); W=(os.environ.get('WEEK') or (d-datetime.timedelta((d.weekday()-4)%7)).isoformat()).strip()
     assert datetime.date.fromisoformat(W).weekday()==4,'the week must end on a Friday'
-    os.makedirs('site/data',exist_ok=True); save=lambda f,o:json.dump(o,open(f'site/data/{f}.json','w'),ensure_ascii=False)
+    e=os.environ.get; run=dict(id=str(uuid.uuid4()),week=W,started_at=now(),finished_at=None,status='running',results=[],url=f"https://github.com/{e('GITHUB_REPOSITORY')}/actions/runs/{e('GITHUB_RUN_ID')}" if e('GITHUB_RUN_ID') else ''); put('runs',run)
+    try: work(W,run)
+    except BaseException:
+        run.update(status='failed',finished_at=now()); put('runs',run); raise
+    run.update(status='ok' if all(r['status']=='ok' for r in run['results']) else 'problem',finished_at=now()); put('runs',run)
+    if run['status']!='ok': sys.exit(1)   # GitHub then emails the owner
+def work(W,run):
+    os.makedirs('site/data',exist_ok=True)
     weeks=[x['week'] for x in get('editions?select=week&order=week.desc')]
     assert weeks and W>=weeks[0],'only the newest week can be updated'
     for x in get('editions?select=week,data&order=week.desc&limit=2'): save(x['week'],x['data'])
     save('editions',weeks); save('status',get('state?key=eq.status&select=data')[0]['data'])
-    old=json.load(open(f'site/data/{weeks[0]}.json')); before=len(old['recordings']) if weeks[0]==W else 0
-    log=io.StringIO()
-    with contextlib.redirect_stdout(log),contextlib.redirect_stderr(log): digest.main(W,'site')
-    ed=json.load(open(f'site/data/{W}.json')); by={}
-    for r in ed['recordings']: by[r['county']]=by.get(r['county'],0)+1
-    bad=[l.split(':')[0] for l in log.getvalue().splitlines() if l.startswith(('requests.','ValueError','KeyError','AssertionError','json.','ConnectionError'))]
-    for name in ('Pickens','Spartanburg'):
-        if f"'{name}': 'FAILED" in log.getvalue(): bad.append(name+' deeds')
-    # how many documents each county actually listed, so an empty answer isn't mistaken for a quiet week
-    L=log.getvalue(); seen={'Pickens':sum(int(m[1]) for m in re.finditer(r'^\d{4}-\d\d-\d\d (\d+) \d+$',L,re.M)),'Spartanburg':sum(int(m[1]) for m in re.finditer(r'^\d+ .*\D (\d+)$',L,re.M) if ' docs,' not in m[0])}
-    miss=re.search(r"'recheck_failed': (\d+)",L); print('Documents listed by county:',seen,'| Greenville cases that did not load:',miss[1] if miss else 'unknown')
-    bad+=[c+' listed nothing' for c,n in seen.items() if not n]
-    if not miss or int(miss[1])>100: bad.append('Greenville probate re-check')
-    put('editions',dict(week=W,data=ed)); put('state',dict(key='status',data=json.load(open('site/data/status.json'))))
-    print(f"Week {W}: {len(ed['probates'])} probates, {len(ed.get('rule4') or [])} Rule 4, {len(ed['recordings'])} recordings ({len(ed['recordings'])-before} new)",by)
+    def store(): put('editions',dict(week=W,data=load(W))); put('state',dict(key='status',data=load('status')))
+    run['results'].append(greenville(W,weeks)); store(); put('runs',run)
+    run['results']+=deeds(W); store()
+    for r in run['results']: print(f"{r['county']} {r['kind']}: {r['status']}, listed {r.get('listed','unknown')}, new {r['new']}. {r['note']}")
     acts=[]
     while True:
         p=get(f'activity?select=at,email,action,detail&order=id&limit=1000&offset={len(acts)}'); acts+=p
         if len(p)<1000: break
-    full=dict(app='SC records digest',made=datetime.datetime.now(datetime.timezone.utc).isoformat(),editions=[get(f'editions?select=week,data&week=eq.{w}')[0] for w in dict.fromkeys([W]+weeks)],watch=get('watch?select=name,kind,terms'),people=get('members?select=email,name,role'),activity=acts)
-    requests.post(f'{U}/storage/v1/object/backups/sc-records-{W}.json',headers={**H,'x-upsert':'true','Content-Type':'application/json'},data=json.dumps(full,ensure_ascii=False).encode(),timeout=120).raise_for_status(); print('Backup saved')
-    if bad: print('PROBLEMS:',', '.join(dict.fromkeys(bad))); sys.exit(1)
+    full=dict(app='SC records digest',made=now(),editions=[get(f'editions?select=week,data&week=eq.{w}')[0] for w in dict.fromkeys([W]+weeks)],watch=get('watch?select=name,kind,terms'),people=get('members?select=email,name,role'),activity=acts)
+    B=dict(county='Backup',kind='backup',status='ok',new=0,note='')
+    try: requests.post(f'{U}/storage/v1/object/backups/sc-records-{W}.json',headers={**H,'x-upsert':'true','Content-Type':'application/json'},data=json.dumps(full,ensure_ascii=False).encode(),timeout=120).raise_for_status()
+    except Exception: B.update(status='failed',note='The weekly copy was not saved')
+    run['results'].append(B); print('Backup',B['status'])
 if __name__=='__main__':
     try: main()
     except SystemExit: raise
