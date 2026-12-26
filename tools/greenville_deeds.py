@@ -48,9 +48,12 @@ def records(H,I,known=()):
         if doc in known or typ=='VOIDED DOCUMENT': continue
         d=det.get(doc,{}); g,l,t=d.get('g',''),d.get('l',''),T.get(doc,'')
         m=re.search(r'Consideration:\s*\$([\d,]+\.\d\d)',g); v=float(m[1].replace(',','')) if m else None
-        ids_=mapids(l) or mapids(t); note=''
+        loan=not re.search('DEED|TITLE|CONTRACT',typ); ids_=mapids(l) or ([] if loan else mapids(t)); note=''
+        if loan and doc in det:   # mortgages and liens: the amount is on the document page
+            note='Amount from the county’s document page' if v else 'The county lists no amount for this document'
+            if v and v<1000 and 'MORTGAGE' in typ: note=f'County lists ${v:,.2f}, which looks like a typo; not verified yet, so check the document'; v=None
         k='Deed of distribution' if typ=='DEED OF DISTRIBUTION' else rod.kind(typ)
-        out.append(dict(county='Greenville',cat=k,type=typ.title(),date=weekly.iso(day),doc=doc,book=f'{bk}/{pg}',**{'from':[fix(x) for x in names(g,'Grantor','Grantee:') or [weekly.tc(x) for x in a.split('~') if x.strip(' ,')]],'to':[fix(x) for x in names(g,'Grantee','Return Address|$') or [weekly.tc(x) for x in b.split('~') if x.strip(' ,')]]},legal=leg.replace('~',' ').strip(' +'),mapid=', '.join(ids_[:4]),amount=v or None,toaddr=re.sub(r',\s*,',',',weekly.tc(address(t))),note=note,_a=a,_deed=doc in det))
+        out.append(dict(county='Greenville',cat=k,type=typ.title(),date=weekly.iso(day),doc=doc,book=f'{bk}/{pg}',**{'from':[fix(x) for x in names(g,'Grantor','Grantee:') or [weekly.tc(x) for x in a.split('~') if x.strip(' ,')]],'to':[fix(x) for x in names(g,'Grantee','Return Address|$') or [weekly.tc(x) for x in b.split('~') if x.strip(' ,')]]},legal=leg.replace('~',' ').strip(' +'),mapid=', '.join(ids_[:4]),amount=v or None,toaddr=re.sub(r',\s*,',',',weekly.tc(address(t))) if k in('Deed','Deed of distribution') else '',note=note,_a=a,_deed=doc in det and not loan))
     return out
 def enrich(R):
     """check map IDs with the county parcel layer; add street, taxable and market value; fall back to the seller's only parcel"""
@@ -80,5 +83,5 @@ def enrich(R):
 if __name__=='__main__':
     H,I=unpack(sys.argv[1]); H['list']=json.load(open(sys.argv[3])) if len(sys.argv)>3 else H['list']; R=enrich(records(H,I)); json.dump(R,open(sys.argv[2],'w'),ensure_ascii=False)
     from collections import Counter
-    D=[r for r in R if r['doc'] in H['det']]; print(len(R),'records;',len(D),'deeds: price',sum(bool(r['amount']) for r in D),'over $100',sum((r['amount'] or 0)>100 for r in D),'map ID',sum(bool(r['mapid']) for r in D),'by name',sum('only parcel' in r['note'] for r in D),'unconfirmed',sum('not found' in r['note'] for r in D),'grantee address',sum(bool(r['toaddr']) for r in D),'parcel value',sum('tax' in r for r in D)); print(Counter(r['cat'] for r in R).most_common())
+    M=[r for r in R if r['doc'] in H['det'] and r['cat'] in('Mortgage','Lien')]; print('mortgages and liens',len(M),'with amount',sum(bool(r['amount']) for r in M)); D=[r for r in R if r['doc'] in H['det'] and r not in M]; print(len(R),'records;',len(D),'deeds: price',sum(bool(r['amount']) for r in D),'over $100',sum((r['amount'] or 0)>100 for r in D),'map ID',sum(bool(r['mapid']) for r in D),'by name',sum('only parcel' in r['note'] for r in D),'unconfirmed',sum('not found' in r['note'] for r in D),'grantee address',sum(bool(r['toaddr']) for r in D),'parcel value',sum('tax' in r for r in D)); print(Counter(r['cat'] for r in R).most_common())
     ver=[r for r in D if r['date']<='2026-12-22']; print('verified',len(ver),'map',sum(bool(r['mapid']) for r in ver))

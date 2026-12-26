@@ -11,7 +11,7 @@ def pk(R):
         yield pickens_scan.apply(r,F['_scan']) if '_scan' in F else r
 def sb(O):
     for x in O.values():
-        yield dict(county='Spartanburg',cat='Deed of distribution' if re.search(r'DEED OF DISTRIBUTION',x.get('head',''),re.I) else rod.kind(x['type']),type=x['type'].title(),date=x['date'],doc=x['id'],book=x['book'],**{'from':x['from'],'to':x['to']},legal=x['legal'],mapid=x.get('mapid',''),amount=x.get('amount'),toaddr=x.get('toaddr',''),note={'tax stamp':'Price figured from the deed tax stamp','deed':'Read from the scanned deed','scan':'Largest dollar figure on the scan'}.get(x.get('amt'),'Read from the scan' if x.get('mapid') else ''))
+        yield dict(county='Spartanburg',cat='Deed of distribution' if re.search(r'DEED OF DISTRIBUTION',x.get('head',''),re.I) else rod.kind(x['type']),type=x['type'].title(),date=x['date'],doc=x['id'],book=x['book'],**{'from':x['from'],'to':x['to']},legal=x['legal'],mapid=x.get('mapid',''),amount=x.get('amount'),toaddr=x.get('toaddr',''),**({'addr':x['addr']} if x.get('addr') else {}),note='. '.join(n for n in ({'tax stamp':'Price figured from the deed tax stamp','deed':'Read from the scanned deed','scan':'Largest dollar figure on the scan','mortgage':'Loan amount read from the scan'}.get(x.get('amt'),'Read from the scan' if x.get('mapid') else ''),'Grantee address is on the deed but hard to read' if x.get('hand') else '') if n))
 def oc(p):
     t=open(p).read(); t=json.loads(t)[0]['text'] if t.lstrip().startswith('[\n  {') else t; A=json.loads(t[:t.rindex(']')+1]); n=int(A[0].split()[1])
     R=[r.split('|') for a in A[1:] if a.strip('.') for r in a.split(';;')]; assert len(R)==n,(len(R),n)

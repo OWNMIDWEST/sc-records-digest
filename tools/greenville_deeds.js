@@ -1,12 +1,12 @@
 // Run in the signed-in Greenville deed site, on page 1 of a date search showing 100 per page.
-// Reads the list, opens each deed for price, legal text and its first page, and pauses between requests. GV.status() reports; GV.save(name) downloads.
+// Reads the list, opens each deed, mortgage and lien for price, all parties, legal text and its first page, and pauses between requests. GV.status() reports; GV.save(name) downloads.
 (()=>{const W=window,wk=new Worker(URL.createObjectURL(new Blob(['onmessage=e=>setTimeout(()=>postMessage(0),e.data)'],{type:'text/javascript'})));let q=[];wk.onmessage=()=>{const f=q.shift();f&&f()};
 const zz=ms=>new Promise(r=>{q.push(r);wk.postMessage(ms)}),until=async(f,ms)=>{const t=Date.now();while(Date.now()-t<ms){try{const v=f();if(v)return v}catch(e){}await zz(300)}return null};
 const B=()=>W.frames[0],R=()=>B().frames[3],info=()=>B().frames[4].frames[3],txt=()=>info().document.body.innerText.replace(/\u00a0/g,' ');
 const cell=c=>{const e=c.cloneNode(true);e.querySelectorAll('br').forEach(b=>b.replaceWith('~'));return e.textContent.replace(/\u00a0/g,' ').split('~').map(s=>s.replace(/\s+/g,' ').trim()).filter(Boolean).join('~').replace(/\|/g,'/')};
 const range=()=>{const m=R().document.body.textContent.match(/Displaying\s+(\d+)-(\d+)\s+of\s+(\d+)/);return m&&m.slice(1).map(Number)},id=r=>r.cells[2].textContent.match(/\d{10}/)?.[0];
 const rows=()=>{const s=new Set;return[...R().frames[1].document.querySelectorAll('tr')].filter(r=>!r.querySelector('tr')&&r.cells.length>=14&&id(r)&&!s.has(id(r))&&s.add(id(r)))};
-const DEED=/^(DEED|QUIT-CLAIM DEED|DEED OF DISTRIBUTION|MISCELLANEOUS DEED|BOND FOR TITLE|LAND CONTRACT|ORDER\/DEED)$/;
+const DEED=/^(DEED|QUIT-CLAIM DEED|DEED OF DISTRIBUTION|MISCELLANEOUS DEED|BOND FOR TITLE|LAND CONTRACT|ORDER\/DEED|MORTGAGE|MODIFICATION AGREEMENT|MECHANICS LIEN|NOTICE OF LIEN|LIS PENDENS)$/;
 const G=W.GV={list:{},det:{},err:[],state:'idle',stop:false};
 const open=async(n,a)=>{a.click();const g=await until(()=>{const t=txt();return t.includes('Recorded Date')&&t.includes(n)?t:null},25000);if(!g){G.err.push(n+' details');return false}
  const d={g,l:''};await zz(500);const tab=await until(()=>[...info().frames[0].document.querySelectorAll('.tabs-title')].find(x=>/Legal/.test(x.textContent)),6000);
