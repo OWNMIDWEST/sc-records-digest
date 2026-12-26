@@ -1,13 +1,14 @@
 """Weekly SC records digest.  usage: digest.py <FridayYYYY-MM-DD> <site_dir> [oconee_saved_tool_output.json]
 Greenville probate, Pickens deeds, Spartanburg deeds run here; Oconee rows come from the browser step."""
 import sys,json,re,os,datetime,html,traceback
-import weekly,rod,spart
+import weekly,rod,spart,pickens_scan
 def pk(R):
     for k,day,x,F in R:
         g=lambda *n:[v for z in n for v in F.get(z,[])]
         am=(F.get('Consideration') or [''])[0]; de=' '.join(F.get('Description',[])); m=re.match(r'\$([\d,]+\.\d\d)',de); v=float((am or (m and m[1]) or '0').replace('$','').replace(',',''))
         a,b=g('Grantor','Mortgagor','Defendant','Owner'),g('Grantee','Mortgagee','Plaintiff'); t=x['DocType']
-        yield dict(county='Pickens',cat=rod.kind(t),type=(F.get('Doc Type') or [t])[0].split(' - ')[-1],date=day,doc=k,book=x['BookType']+' '+x['BookPage'],**{'from':a or [x['DirectName']],'to':b or [x['IndirectName']]},legal=de,mapid=', '.join(dict.fromkeys(F.get('TMS Number',[]))),amount=v or None)
+        r=dict(county='Pickens',cat=rod.kind(t),type=(F.get('Doc Type') or [t])[0].split(' - ')[-1],date=day,doc=k,book=x['BookType']+' '+x['BookPage'],**{'from':a or [x['DirectName']],'to':b or [x['IndirectName']]},legal=de,mapid=', '.join(dict.fromkeys(F.get('TMS Number',[]))),amount=v or None)
+        yield pickens_scan.apply(r,F['_scan']) if '_scan' in F else r
 def sb(O):
     for x in O.values():
         yield dict(county='Spartanburg',cat='Deed of distribution' if re.search(r'DEED OF DISTRIBUTION',x.get('head',''),re.I) else rod.kind(x['type']),type=x['type'].title(),date=x['date'],doc=x['id'],book=x['book'],**{'from':x['from'],'to':x['to']},legal=x['legal'],mapid=x.get('mapid',''),amount=x.get('amount'),toaddr=x.get('toaddr',''),note={'tax stamp':'Price figured from the deed tax stamp','deed':'Read from the scanned deed','scan':'Largest dollar figure on the scan'}.get(x.get('amt'),'Read from the scan' if x.get('mapid') else ''))

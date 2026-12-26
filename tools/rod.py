@@ -18,6 +18,7 @@ def pickens(start,end,skip=()):
                 if x['InstrumentNumber'] not in rows and x['InstrumentNumber'] not in skip: rows[x['InstrumentNumber']]=(d.isoformat(),x); n+=1
             print(d,j.get('total'),n)
         d+=datetime.timedelta(1)
+    import pickens_scan as scan
     def det(k):
         day,x=rows[k]
         for i in range(3):
@@ -32,6 +33,8 @@ def pickens(start,end,skip=()):
         for z in L:
             if z in labs or re.fullmatch(r'(Grantor|Grantee|Mortgagor|Mortgagee|Plaintiff|Defendant|Direct|Indirect|From|To|[\w /]+):',z): cur=z[:-1]; F.setdefault(cur,[])
             elif cur: F[cur].append(z)
+        c=kind(x['DocType'])
+        if c in scan.WANT: F['_scan']=scan.text(S,x['TransactionItemId'],c,k)
         return k,day,x,F
     with TP(2) as ex: R=list(ex.map(det,rows))
     return R
