@@ -15,9 +15,9 @@ function calc(all){const R=all.filter(r=>!r.targets?.some(t=>/ deeds$/.test(t)))
 // every county office, with its own site. OFF lists the ones the run button can't do yet, and why
 const SITE={'Anderson probate':'https://govcloud2.hostedbyspartan.com/AndersonPRO/PublicProbate/pages/CaseSearchPage.aspx','Greenville probate':'https://www.greenvillecounty.org/disclaimer/PublicRecords.aspx?DirURL=Probate','Pickens deeds':'https://www.pickensscrod.us/AcclaimWeb','Spartanburg deeds':'https://search.spartanburgdeeds.com/index.php'},
 // collected by Claude in Joe's own signed-in Chrome, so the run button can't start them
-HOME=[['Greenville','deeds','https://viewer.greenvillecounty.org/countyweb/loginDisplay.action?countyname=Greenville','Read in Joe’s Chrome, signed in. Ask Claude to run it.']],
+HOME=[['Greenville','deeds','https://viewer.greenvillecounty.org/countyweb/loginDisplay.action?countyname=Greenville','Read in Joe’s Chrome, signed in. Ask Claude to run it.'],
+['Oconee','deeds','https://oconee.sc.publicsearch.us/','Read in the Claude app’s browser on Joe’s computer, Friday evenings. Ask Claude to run it.']],
 OFF=[['Lexington','deeds','https://countyfusion14.govos.com/countyweb/loginDisplay.action?countyname=LexingtonSC','Needs your sign-in','You sign in to the deed site, in Chrome. Not set up yet.'],
-['Oconee','deeds','https://oconee.sc.publicsearch.us/','Needs your computer','Read in the browser on Friday evenings. Goes to the old page for now, so records here stop at December 24.'],
 ['Anderson','deeds','https://sc.ingcountyapps.com/anderson_rod/','Not allowed','The county’s deed site bans automated tools. You can still look by hand.'],
 ['Lexington','probate','https://www.lex-co.com/ProbateSearch/estates','Name search only','The site can’t list new estates by date.'],
 ['Charleston','deeds','https://www.charlestoncounty.gov/departments/rod/ds-DMTypeAndDate.php','Blocked','The county’s site refused our automated search. You can still look by hand.'],
