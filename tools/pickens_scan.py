@@ -27,16 +27,29 @@ def tidy(a):
     a=re.sub(r'\[[^\]]*\]|[|}{_]',' ',a); a=re.sub(r'\s+',' ',a).strip(' ,.;'); a=re.sub(r'\s+,',',',re.sub(r'\s\d[Cc]ity\w*|(?<=\d)\.(?= )|(?<=[a-z])\.(?=,)','',a))
     if a.isupper(): a=re.sub(r'\b(Ne|Nw|Se)\b',lambda m:m[0].upper(),weekly.tc(a))
     a=re.sub(r'\s+',' ',re.sub(r'[‘’"]| - |(?<=[ ,.])\.','  ',a)); a=re.sub(r'(?:\s*[.,])*\s*,\s*(?:[.,]\s*)*',', ',a)
+    # garbled handwriting: odd symbols, or too few words to be a street and a town
+    if re.search(r"[^A-Za-z0-9 .,#'&/-]",a) or (not re.match(r'P\.? ?O',a,re.I) and len(re.findall(r'[A-Za-z0-9]+',a))<6): return ''
     return '' if len(a)>95 or not re.search(r'\b[A-Z]{2},? \d{5}$',a) or re.search(r'propert|grantee|grantor|hereby|book|page|plat',a,re.I) else re.sub(r',? ([A-Z]{2}),? (\d{5})$',r', \1 \2',a)
 def after(s,keys):
+    s=re.sub(r'\s+',' ',re.sub(r'\b([A-Z]{2})(?=\d{5}\b)',r'\1 ',re.sub(r'_|\s[:|)}](?=\s)',' ',s)))
     s=re.sub(r'(?:STATE OF SOUTH CAROLINA|COUNTY OF PICKENS)\s*[)}]?',' ',s); s=re.sub(r'\b('+'|'.join(STATES)+r'),? (?=\d{5}\b)',lambda m:STATES[m[1].title()]+' ',s,flags=re.I)
     for k in keys:
-        for m in re.finditer(k+r'\W{0,6}'+r'(?:[A-Z][^\d$:]{0,60}?)?'+ADDR,s,re.I):
+        for m in re.finditer(k+r'\W{0,6}'+r'(?:(?!P\.? ?O\.? ?B)[A-Z][^\d$:]{0,60}?)?'+ADDR,s,re.I):
             a=tidy(m[1])
             if a: return a
     return ''
+def heir(t):
+    """first beneficiary's address on the state's deed of distribution form, which prints two columns of Name and Address"""
+    i=t.lower().find('beneficiaries named'); L=t[i:i+900].split('\n') if i>=0 else []
+    for n,l in enumerate(L):
+        m=re.match(r'\W*Address:\s*(\S.*?)\s*(?:Address:.*)?$',l)
+        if m and n+1<len(L):
+            a=tidy(re.sub(r'_',' ',m[1]+', '+L[n+1])); 
+            if a and re.match(r'\d+ |P\.? ?O',a): return a
+    return ''
 def read(t,kind):
     """what the scan says: amount, amt (how it was found), toaddr, addr, mapid"""
+    h=[m for m in re.finditer(r'Inst\w*\.? ?# ?(\d{9})\s+DocType',t)]; cut=next((m.start() for m in h[1:] if m[1]!=h[0][1]),None); t=t[:cut]   # stop at an older deed attached behind this one
     r={}; head=t[:700]; s=re.sub(r'\s+',' ',t); f=re.sub(r'\[[^\]]{2,30}\]',' ',s)
     ids=[re.sub(r'\s','','-'.join(m)) for m in re.findall(r'\b(\d{4})\s?[-–—]\s?(\d{2})\s?[-–—]\s?(\d{2})\s?[-–—]\s?(\d{4})\b',t)]
     if ids: r['mapid']=', '.join(list(dict.fromkeys(ids))[:4])
@@ -58,9 +71,10 @@ def read(t,kind):
         m=re.search(r'(?:in the amount of|sum of|amount due|total(?: due)?|balance)[^$]{0,120}?'+USD,s,re.I)
         if m: r['amount']=num(m[1]); r['amt']='lien'
     if kind in('Deed','Deed of distribution'):
-        a=after(f,(r"Grantee(?:\(s\)|.{0,3}s)?.{0,3}\s*(?:Mailing |Tax |Current )?Address(?:es)?(?: is| are| for tax purposes)?",r'(?:mailing )?address of (?:the )?(?:within )?grantees?(?: is)?',r'(?:Mail |Send )?Tax (?:Bills?|Notices?|Statements?) (?:to be sent |sent |mailed )?to'))
+        a=after(f,(r"Grantee.{0,3} Address\W{0,4}\d{4}-\d\d-\d\d-\d{4} Tax Map (?:No|Number)",r'Address of Grante[ek]s?(?:\(s\))?',r"Grantee(?:\(s\)|.{0,3}s)?.{0,3}\s*(?:Mailing |Tax |Current )?Address(?:es)?(?: is| are| for tax purposes)?",r'(?:mailing )?address of (?:the )?(?:within )?grantees?(?: is)?',r'(?:Mail |Send )?Tax (?:Bills?|Notices?|Statements?) (?:to be sent |sent |mailed )?to'))
+        if kind=='Deed of distribution': a=heir(t)   # the grantee label only appears on attachments
         if a: r['toaddr']=a
-        elif re.search(r"grantee(?:\(s\)|.{0,3}s)?.{0,3}\s*(?:mailing )?address",s,re.I): r['hand']=True
+        elif kind=='Deed of distribution' or re.search(r"grantee(?:\(s\)|.{0,3}s)?.{0,3}\s*(?:mailing )?address",s,re.I): r['hand']=True
     if kind=='Deed of distribution':
         m=re.search(r'\b(20\d\d)\s?-?\s?ES\s?-?\s?39\s?-?\s?0*(\d{1,5})\b',s); d=re.search(r'Decedent died on\W{0,6}([A-Z]+ \d{1,2}(?:st|nd|rd|th)?,? \d{4}|\d{1,2}/\d{1,2}/\d{4})',s,re.I)
         if m: r['case']=f'{m[1]}ES39{int(m[2]):05d}'
